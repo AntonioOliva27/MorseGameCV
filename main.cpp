@@ -2,6 +2,8 @@
 #include <iostream>
 #include <vector>
 
+#include "Camera.h"
+
 using namespace std;
 
 vector<cv::Point2f> gerarAncoras(){
@@ -42,6 +44,9 @@ float distancia(cv::Point2f a, cv::Point2f b) {
 }
  
 int main() {
+
+    Camera camera(0);	
+
     // 1. Carrega o modelo de palma
     cv::dnn::Net rede = cv::dnn::readNet("models/palm_detection_mediapipe_2023feb.onnx");
     cout << "Modelo carregado!\n";
@@ -49,18 +54,15 @@ int main() {
     cv::dnn::Net redeMao = cv::dnn::readNet("models/handpose_estimation_mediapipe_2023feb.onnx");
     vector<cv::Point2f> ancoras = gerarAncoras();
 
-    // 2. Pega uma imagem da camera
-    cv::VideoCapture cap(0);
-    if (!cap.isOpened()) {
-	std::cerr << "Nao consegui abrir a camera\n";
-	return 1;
-    }
+    // Verifica se a camera esta disponivel
+    if (!camera.aberta()) return 1;
+
     cv::Mat frame;
+
     while (true) {
-	cap >> frame;
-	if (frame.empty()) continue;
-	cv::flip(frame, frame, 1);
-    
+	
+	if (!camera.ler(frame)) continue; // Ler uma imagem da camera e a inverte
+
         // 3. Prepara a imagem no formato que o modelo espera:
         //    192x192, cores RGB, valores de 0 a 1
 	int lado = max(frame.cols, frame.rows);
