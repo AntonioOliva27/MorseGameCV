@@ -1,0 +1,163 @@
+@startuml
+title MorseGameCV — Diagrama UML de classes
+
+top to bottom direction
+hide circle
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam dpi 160
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontColor #17283A
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F8FAFC
+skinparam classBorderColor #3D5A75
+skinparam classHeaderBackgroundColor #E6EDF5
+skinparam arrowColor #50667D
+skinparam packageStyle rectangle
+skinparam packageBackgroundColor #FFFFFF
+skinparam packageBorderColor #A3B4C5
+skinparam nodesep 24
+skinparam ranksep 35
+
+class "main.cpp" as Programa <<arquivo C++>> {
+    main() : int
+    distancia(a : cv::Point2f, b : cv::Point2f) : float
+    simboloMorse(duracao : std::chrono::milliseconds) : char
+}
+
+package "Captura e visão" {
+    class Camera {
+        - cap : cv::VideoCapture
+        + Camera(index : int)
+        + aberta() : bool
+        + ler(frame : cv::Mat&) : bool
+    }
+
+    class DetectorPalma {
+        - ancoras : std::vector<cv::Point2f>
+        - redeNeural : cv::dnn::Net
+        - saidas : std::vector<cv::Mat>
+        - lado, esq, topo : int
+        - cx, cy, w, h : float
+        - pontos : std::vector<cv::Point2f>
+        + {static} confiancaMinima : float = 0.6
+        + DetectorPalma(path : const std::string&)
+        + detectar(frame : const cv::Mat&) : void
+        + getMelhor() : float
+        + drawRect(frame : cv::Mat&) : void
+        + drawPoints(frame : cv::Mat&) : std::vector<cv::Point2f>
+        + getPontos() : std::vector<cv::Point2f>
+        + getCx() : float
+        + getCy() : float
+        + getW() : float
+        + getH() : float
+        - gerarAncoras() : std::vector<cv::Point2f>
+        - prepararImagem(frame : const cv::Mat&) : cv::Mat
+    }
+
+    class EstimadorMao {
+        - redeNeural : cv::dnn::Net
+        - M, recorte : cv::Mat
+        - pontos : std::vector<cv::Point2f>
+        - confianca : float
+        + EstimadorMao(path : const std::string&)
+        + estimar(frame : const cv::Mat&, cx : float, cy : float,\n  w : float, h : float,\n  pontosPalma : const std::vector<cv::Point2f>&) : bool
+        + getPontos() : std::vector<cv::Point2f>
+        + getConfianca() : float
+        + getRecorte() : cv::Mat
+        + drawEsqueleto(frame : cv::Mat&) : void
+        - recortar(frame : const cv::Mat&, cx : float, cy : float,\n  w : float, h : float,\n  pontosPalma : const std::vector<cv::Point2f>&) : bool
+        - inverterAfim(T : const cv::Mat&) : cv::Mat
+        - aplicar(T : const cv::Mat&, p : cv::Point2f) : cv::Point2f
+    }
+
+    Camera -[hidden]right-> DetectorPalma
+    DetectorPalma -[hidden]right-> EstimadorMao
+}
+
+package "Entrada em Morse" {
+    class Timer {
+        - inicio : std::optional<Relogio::time_point>
+        + atualizar(punhoFechado : bool) : std::optional<std::chrono::milliseconds>
+        + cancelar() : void
+    }
+
+    class Morse <<namespace C++>> {
+        codificar(caractere : char) : std::optional<std::string_view>
+        decodificar(sequencia : std::string_view) : std::optional<char>
+    }
+
+    Timer -[hidden]right-> Morse
+}
+
+package "Interface e som" {
+    class Interface {
+        - nome : std::string
+        - metade : cv::Size
+        - imagemDireita, tela : cv::Mat
+        + Interface(n : const std::string&, m : const cv::Size&)
+        + setImagem(nome : const std::string&) : bool
+        + montar(frame : const cv::Mat&) : void
+        + escreverNoPainel(texto : const std::string&, posicao : cv::Point,\n  escala : double, espessura : int, cor : const cv::Scalar&) : void
+        + desenharIcone(imagem : const cv::Mat&, posicao : cv::Point) : void
+        + mostrar() : int
+    }
+
+    class Som {
+        - reproducao : std::future<int> {fora do Windows}
+        + tocar(acerto : bool) : void
+    }
+
+    Interface -[hidden]right-> Som
+}
+
+package "Pontuação e histórico" {
+    class Pontuacao {
+        - arquivo : std::filesystem::path
+        - pontos, recorde : int
+        - novoRecorde, salvo : bool
+        + Pontuacao(caminho : const std::filesystem::path&)
+        + iniciarPartida() : void
+        + registrarAcerto() : void
+        + getPontos() : int
+        + getRecorde() : int
+        + superouRecorde() : bool
+        + recordeSalvo() : bool
+        - salvarRecorde() : bool
+    }
+
+    class Estatisticas {
+        - arquivo : std::filesystem::path
+        - totalAcertos, totalErros : std::int64_t
+        - errosDaPartida, maiorErrosEmPartida : std::int64_t
+        - salvas : bool
+        + Estatisticas(caminho : const std::filesystem::path&)
+        + iniciarPartida() : void
+        + registrarAcerto() : void
+        + registrarErro() : void
+        + getTotalAcertos() : std::int64_t
+        + getTotalErros() : std::int64_t
+        + getMaiorErrosEmPartida() : std::int64_t
+        + foramSalvas() : bool
+        - salvar() : bool
+    }
+
+    Pontuacao -[hidden]right-> Estatisticas
+}
+
+Programa ..up> Camera
+Programa ..up> DetectorPalma
+Programa ..up> EstimadorMao
+Programa ..up> Timer
+Programa ..up> Morse
+Programa ..down> Interface
+Programa ..down> Som
+Programa ..down> Pontuacao
+Programa ..down> Estatisticas
+
+legend bottom
+  **+** público     **-** privado     **Seta tracejada** dependência de uso
+  A função **main()** repassa os dados da palma ao estimador.
+endlegend
+
+@enduml

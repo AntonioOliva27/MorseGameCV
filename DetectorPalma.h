@@ -48,6 +48,8 @@ class DetectorPalma {
         }
 
     public:
+        static constexpr float confiancaMinima = 0.6f;
+
         DetectorPalma(const std::string& path){
             redeNeural = cv::dnn::readNet(path);
             ancoras = gerarAncoras();
@@ -70,7 +72,7 @@ class DetectorPalma {
 
             float certeza = 1.0f / (1.0f + std::exp(-notas[melhor]));
 
-            if (certeza > 0.7f){
+            if (certeza > confiancaMinima){
                 const float* d = caixas + melhor * 18;
                 cv::Point2f anc = ancoras[melhor];
 
