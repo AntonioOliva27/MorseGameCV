@@ -105,6 +105,7 @@ class DetectorPalma {
             return pontos;
         }
 
+	std::vector<cv::Point2f> getPontos() const { return pontos; }	
 	float getCx() const { return cx; }
         float getCy() const { return cy; }
         float getW()  const { return w; }
