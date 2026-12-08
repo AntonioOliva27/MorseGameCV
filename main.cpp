@@ -2,22 +2,11 @@
 #include <iostream>
 #include <vector>
 
+
 #include "Camera.h"
+#include "DetectorPalma.h"
 
 using namespace std;
-
-vector<cv::Point2f> gerarAncoras(){
-    vector<cv::Point2f> ancoras;
-    int grades[] = {24, 12};
-    int porQuadrado[] = {2, 6};
-    for (int g = 0; g < 2; g++)
-        for (int y = 0; y < grades[g]; y++)
-    	    for (int x = 0; x < grades[g]; x++)
-	        for (int k = 0; k < porQuadrado[g]; k++)
-	 	    ancoras.push_back({(x + 0.5f) / grades[g], (y + 0.5f) / grades[g]});
-	return ancoras;
-
-}
 
 cv::Mat inverterAfim(const cv::Mat& M){
     double a = M.at<double>(0, 0), b = M.at<double>(0, 1), c = M.at<double>(0, 2);
@@ -48,11 +37,9 @@ int main() {
     Camera camera(0);	
 
     // 1. Carrega o modelo de palma
-    cv::dnn::Net rede = cv::dnn::readNet("models/palm_detection_mediapipe_2023feb.onnx");
-    cout << "Modelo carregado!\n";
-    
+    DetectorPalma detPalma("models/palm_detection_mediapipe_2023feb.onnx");
+
     cv::dnn::Net redeMao = cv::dnn::readNet("models/handpose_estimation_mediapipe_2023feb.onnx");
-    vector<cv::Point2f> ancoras = gerarAncoras();
 
     // Verifica se a camera esta disponivel
     if (!camera.aberta()) return 1;
@@ -63,73 +50,24 @@ int main() {
 	
 	if (!camera.ler(frame)) continue; // Ler uma imagem da camera e a inverte
 
-        // 3. Prepara a imagem no formato que o modelo espera:
-        //    192x192, cores RGB, valores de 0 a 1
-	int lado = max(frame.cols, frame.rows);
-	int esq = (lado - frame.cols) / 2;
-	int topo = (lado - frame.rows) / 2;
-
-	cv::Mat quadrada;
-	cv::copyMakeBorder(frame, quadrada, topo, lado - frame.rows - topo, esq, lado - frame.cols - esq, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
-
-	cv::Mat img;
-
-	cv::resize(quadrada, img, cv::Size(192, 192));
-
-	cv::cvtColor(img, img, cv::COLOR_BGR2RGB);
-        img.convertTo(img, CV_32F, 1.0 / 255.0);
-
-        //    e no "formato de lote" 1x192x192x3 (1 imagem, altura, largura, 3 cores)
-        int dims[] = {1, 192, 192, 3};
-        cv::Mat blob(4, dims, CV_32F, img.ptr<float>());
-
-        // 4. Roda o modelo
-        rede.setInput(blob);
-        vector<cv::Mat> saidas;
-        rede.forward(saidas, rede.getUnconnectedOutLayersNames());
-    
-    
-    const float* caixas = saidas[0].ptr<float>();
-    const float* notas = saidas[1].ptr<float>();
-
-    int melhor = 0;
-    for (int i = 1; i < 2016; i ++)
-        if (notas[i] > notas[melhor]) melhor = i;
-    float certeza = 1.0f / (1.0f + exp(-notas[melhor]));
-
-    if (certeza > 0.7f) {
-	const float* d = caixas + melhor * 18;
-	cv::Point2f anc = ancoras[melhor];
-	float cx = (d[0] / 192 + anc.x) * lado - esq;
-        float cy = (d[1] / 192 + anc.y) * lado - topo;
-        float w = d[2] / 192 * lado;
-        float h = d[3] / 192 * lado;
-	cv::rectangle(
-		frame, 
-		cv::Point((int)(cx - w / 2), (int)(cy - h / 2)), 
-		cv::Point((int)(cx + w / 2), (int)(cy + h / 2)), 
-		cv::Scalar(0, 255, 0), 
-		2);
+	detPalma.detectar(frame);
 	
-	vector<cv::Point2f> pontos; 
+	float certeza = detPalma.getMelhor();
+        if (certeza > 0.7f) {
+		
+	    detPalma.drawRect(frame);
+	    vector<cv::Point2f> pontos = detPalma.drawPoints(frame);
 
-	for (int j = 0; j < 7; j++){
-	    float px = (d[4 + j * 2] / 192 + anc.x) * lado - esq;
-	    float py = (d[5 + j * 2] / 192 + anc.y) * lado - topo;
-	    pontos.push_back({px, py});
-	    cv::circle(frame, cv::Point((int)px, (int)py), 4, cv::Scalar(0, 0, 255), -1);
-	}
-	
-	cv::Point2f dir = pontos[2] - pontos[0];
-	float comprimento = sqrt(dir.x * dir.x + dir.y * dir.y); // normalizar o vetor
+	    cv::Point2f dir = pontos[2] - pontos[0];
+	    float comprimento = sqrt(dir.x * dir.x + dir.y * dir.y); // normalizar o vetor
 	
 	if (comprimento > 1) {
 	    
 	    dir = dir / comprimento; // vetor de tamanho 1
 	    
-	    float tamanho = max(w, h);
-	    cv::Point2f centro = cv::Point2f(cx, cy) + dir * (0.5f * tamanho);
-		
+	    float tamanho = std::max(detPalma.getW(), detPalma.getH());
+            cv::Point2f centro = cv::Point2f(detPalma.getCx(), detPalma.getCy()) + dir * (0.5f * tamanho);
+
 	    float ladoRecorte = 2.6f * tamanho;
 
 	    cv::circle(frame, centro, 6, cv::Scalar(255, 0, 255), -1);
