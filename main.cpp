@@ -8,6 +8,7 @@
 #include "DetectorPalma.h"
 #include "EstimadorMao.h"
 #include "Timer.h"
+#include "Interface.h"
 
 using namespace std;
 
