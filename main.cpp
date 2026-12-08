@@ -36,7 +36,7 @@ int main() {
     string textoDuracao;
     cv::Mat frame;
     Interface ui("Morse Gestos", cv::Size(640, 480));
-    
+    ui.setImagem("fundobranco.png");    
 
     while (true) {
         if (!camera.ler(frame)) {
@@ -97,8 +97,9 @@ int main() {
             cv::putText(frame, textoDuracao, cv::Point(10, 60),
                         cv::FONT_HERSHEY_SIMPLEX, 0.8, cv::Scalar(0, 255, 255), 2);
         }
-        cv::imshow("Maos", frame);
-        if (cv::waitKey(1) == 'q') break;
+	ui.montar(frame);
+	int key = ui.mostrar();
+	if (key == 'q') break;
     }
     return 0;
 }
