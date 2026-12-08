@@ -35,6 +35,9 @@ int main() {
     Timer timer;
     string textoDuracao;
     cv::Mat frame;
+    Interface ui("Morse Gestos", cv::Size(640, 480));
+    
+
     while (true) {
         if (!camera.ler(frame)) {
             timer.cancelar();
