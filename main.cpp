@@ -36,7 +36,7 @@ int main() {
     string textoDuracao;
     cv::Mat frame;
     Interface ui("Morse Gestos", cv::Size(640, 480));
-    ui.setImagem("fundobranco.png");    
+    if(!ui.setImagem("assets/fundobranco.png")) std::cout << "Imagem nao foi encontrada" << std::endl;    
 
     while (true) {
         if (!camera.ler(frame)) {
