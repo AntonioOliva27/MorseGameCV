@@ -22,6 +22,7 @@ skinparam ranksep 35
 class "main.cpp" as Programa <<arquivo C++>> {
     main() : int
     distancia(a : cv::Point2f, b : cv::Point2f) : float
+    simboloMorse(duracao : std::chrono::milliseconds) : char
 }
 
 package "Captura e visão" {
@@ -75,10 +76,18 @@ package "Captura e visão" {
 }
 
 package "Entrada em Morse" {
+    class Timer {
+        - inicio : std::optional<Relogio::time_point>
+        + atualizar(punhoFechado : bool) : std::optional<std::chrono::milliseconds>
+        + cancelar() : void
+    }
+
     class Morse <<namespace C++>> {
         codificar(caractere : char) : std::optional<std::string_view>
         decodificar(sequencia : std::string_view) : std::optional<char>
     }
+
+    Timer -[hidden]right-> Morse
 }
 
 package "Interface e som" {
@@ -139,6 +148,7 @@ package "Pontuação e histórico" {
 Programa ..up> Camera
 Programa ..up> DetectorPalma
 Programa ..up> EstimadorMao
+Programa ..up> Timer
 Programa ..up> Morse
 Programa ..down> Interface
 Programa ..down> Som
@@ -148,8 +158,6 @@ Programa ..down> Estatisticas
 legend bottom
   **+** público     **-** privado     **Seta tracejada** dependência de uso
   A função **main()** repassa os dados da palma ao estimador.
-  A função **main()** estabiliza os gestos em cinco quadros consecutivos.
-  A classe **Timer** pertence ao fluxo antigo de entrada.
 endlegend
 
 @enduml
