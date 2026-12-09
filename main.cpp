@@ -81,10 +81,18 @@ int main() {
         }
     };
 
-    Timer timer;
+//    Timer timer;
+  
+    string candidato, ultimoRegistrado = "neutro";
+    int contagem = 0;
+    constexpr int FRAMES = 5;
+    
+
     Pontuacao pontuacao;
     Estatisticas estatisticas;
     Som som;
+    
+
     std::optional<Relogio::time_point> inicioConfirmacao;
     string sequenciaMorse;
     string textoMorse;
@@ -101,6 +109,7 @@ int main() {
         const bool leuQuadro = cameraDisponivel && camera.ler(frame);
         const bool jogando = modo != Modo::menu && modo != Modo::estatisticas;
         bool maoDetectada = false;
+        string gesto = "neutro";
         float certeza = 0.0f;
 
         if (jogando && leuQuadro) {
@@ -127,7 +136,7 @@ int main() {
                 int dedos = polegar + indicador + medio + anelar + minimo;
                 const bool punhoFechado = dedos == 0;
 
-                if (const auto duracao = timer.atualizar(punhoFechado)) {
+                /*if (const auto duracao = timer.atualizar(punhoFechado)) {
                     const char simbolo = simboloMorse(*duracao);
                     sequenciaMorse += simbolo;
                     mostrarAcerto = false;
@@ -167,16 +176,63 @@ int main() {
                         }
                         sequenciaMorse.clear();
                         inicioConfirmacao.reset();
-                    }
-                } else {
+                    }*/
+		if (dedos == 0) gesto = "punho";
+                else if (dedos == 5) gesto = "aberta";
+                else if (polegar && dedos == 1) gesto = "joinha";
+
+                /*} else {
                     inicioConfirmacao.reset();
-                }
+                }*/
             }
         }
 
-        if (!maoDetectada) {
+       /* if (!maoDetectada) {
             timer.cancelar();
             inicioConfirmacao.reset();
+        }*/
+
+	        // Filtro: o gesto precisa durar FRAMES seguidos (sem mão conta como neutro)
+        if (gesto == candidato) contagem++;
+        else { candidato = gesto; contagem = 1; }
+
+        if (jogando && contagem == FRAMES) {
+            if (gesto == "punho" && ultimoRegistrado == "neutro") {
+                sequenciaMorse += '.';
+                mostrarAcerto = false;
+                textoMorse = "Ultimo gesto: .";
+            } else if (gesto == "aberta" && ultimoRegistrado == "neutro") {
+                sequenciaMorse += '-';
+                mostrarAcerto = false;
+                textoMorse = "Ultimo gesto: -";
+            } else if (gesto == "joinha" && ultimoRegistrado == "neutro" && !sequenciaMorse.empty()) {
+                const string_view alvo = alvoAtual();
+                const auto caractere = Morse::decodificar(sequenciaMorse);
+                mostrarAcerto = caractere && *caractere == alvo[posicaoLetra];
+                som.tocar(mostrarAcerto);
+                if (!mostrarAcerto) {
+                    estatisticas.registrarErro();
+                }
+                if (!caractere) {
+                    textoMorse = "Sequencia invalida. Tente de novo.";
+                } else if (!mostrarAcerto) {
+                    textoMorse = "Voce fez " + string(1, *caractere) +
+                                 ". Tente " + alvo[posicaoLetra] + ".";
+                } else {
+                    pontuacao.registrarAcerto();
+                    estatisticas.registrarAcerto();
+                    ++posicaoLetra;
+                    if (posicaoLetra == alvo.size()) {
+                        textoMorse = "Acertou: " + string(alvo);
+                        avancarAlvo();
+                        posicaoLetra = 0;
+                    } else {
+                        textoMorse = "Letra certa: " + string(1, *caractere);
+                    }
+                }
+                sequenciaMorse.clear();
+            }
+            ultimoRegistrado = gesto;   // só registra de novo depois de passar pelo neutro
         }
 
         if (!leuQuadro) {
@@ -238,8 +294,8 @@ int main() {
             if (mostrarAcerto) {
                 ui.desenharIcone(iconeAcerto, {548, 318});
             }
-            ui.escreverNoPainel("Punho rapido: ponto (.)   Punho longo: traco (-)", {24, 402}, 0.65);
-            ui.escreverNoPainel("Mao aberta por 1 s confirma a letra.", {24, 430}, 0.65);
+            ui.escreverNoPainel("Punho rapido: ponto (.)   Mao aberta: traco (-)", {24, 402}, 0.65);
+            ui.escreverNoPainel("Outro gesto entre simbolos. Joinha para confirma a letra.", {24, 430}, 0.65);
         }
 
         const int tecla = ui.mostrar();
@@ -268,7 +324,10 @@ int main() {
             textoMorse.clear();
             mostrarAcerto = false;
             inicioConfirmacao.reset();
-            timer.cancelar();
+         //   timer.cancelar();
+	    candidato.clear();
+            ultimoRegistrado = "neutro";
+            contagem = 0;
         }
     }
     return 0;
