@@ -49,6 +49,7 @@ int main() {
     enum class Modo { menu, letrasEmOrdem, letrasAleatorias, palavras, estatisticas };
     constexpr array<Modo, 3> modosDeJogo = {Modo::letrasEmOrdem, Modo::letrasAleatorias, Modo::palavras};
     Modo modo = Modo::menu;
+    bool treinamento = true;
     size_t rodada = 0;
     size_t posicaoLetra = 0;
     const auto alvoAtual = [&]() -> string_view {
@@ -190,13 +191,15 @@ int main() {
 
         ui.montar(frame);
         const string recorde = "Recorde: " + to_string(pontuacao.getRecorde());
+        const string dificuldade = treinamento ? "Treinamento" : "Desafio";
         if (modo == Modo::menu) {
-            ui.escreverNoPainel("Morse Gestos", {24, 103}, 1.4, 3);
-            ui.escreverNoPainel("1 - Letras em ordem alfabetica", {24, 173});
-            ui.escreverNoPainel("2 - Letras aleatorias", {24, 218});
-            ui.escreverNoPainel("3 - Palavras", {24, 263});
-            ui.escreverNoPainel("4 - Estatisticas", {24, 308});
-            ui.escreverNoPainel("Q - Sair", {24, 353});
+            ui.escreverNoPainel("Morse Gestos", {24, 90}, 1.4, 3);
+            ui.escreverNoPainel("1 - Letras em ordem alfabetica", {24, 150});
+            ui.escreverNoPainel("2 - Letras aleatorias", {24, 195});
+            ui.escreverNoPainel("3 - Palavras", {24, 240});
+            ui.escreverNoPainel("4 - Estatisticas", {24, 285});
+            ui.escreverNoPainel("T - Treinamento    D - Desafio    Q - Sair", {24, 339}, 0.65);
+            ui.escreverNoPainel("Dificuldade: " + dificuldade, {24, 377});
             ui.escreverNoPainel(recorde, {24, 423});
         } else if (modo == Modo::estatisticas) {
             ui.escreverNoPainel("M - Menu    Q - Sair", {24, 35}, 0.65);
@@ -213,6 +216,7 @@ int main() {
             }
         } else {
             ui.escreverNoPainel("M - Menu    Q - Sair", {24, 35}, 0.65);
+            ui.escreverNoPainel(dificuldade, {430, 35}, 0.65);
             ui.escreverNoPainel("Pontos: " + to_string(pontuacao.getPontos()) +
                                 "    " + recorde, {24, 75}, 0.75);
             if (!pontuacao.recordeSalvo()) {
@@ -230,8 +234,10 @@ int main() {
                                     " (" + to_string(posicaoLetra + 1) + "/" +
                                     to_string(alvo.size()) + ")", {24, 225});
             }
-            const auto codigoEsperado = Morse::codificar(letraAtual);
-            ui.escreverNoPainel("Morse esperado: " + string(codigoEsperado.value_or("?")), {24, 270});
+            if (treinamento) {
+                const auto codigoEsperado = Morse::codificar(letraAtual);
+                ui.escreverNoPainel("Morse esperado: " + string(codigoEsperado.value_or("?")), {24, 270});
+            }
             ui.escreverNoPainel("Sua sequencia: " + sequenciaMorse, {24, 310},
                                 0.8, 2, cv::Scalar(165, 80, 20));
             ui.escreverNoPainel(textoMorse, {24, 348}, 0.7);
@@ -246,6 +252,10 @@ int main() {
         if (tecla == 'q' || tecla == 'Q') break;
         if (tecla == 'm' || tecla == 'M') {
             modo = Modo::menu;
+        } else if (modo == Modo::menu && (tecla == 't' || tecla == 'T')) {
+            treinamento = true;
+        } else if (modo == Modo::menu && (tecla == 'd' || tecla == 'D')) {
+            treinamento = false;
         } else if (tecla == '4' && modo == Modo::menu) {
             modo = Modo::estatisticas;
         } else if (tecla >= '1' && tecla <= '3') {
